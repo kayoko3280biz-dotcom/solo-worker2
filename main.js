@@ -75,7 +75,7 @@ class TaxCalculator {
         else if (taxMethod === 'honsoku') consumptionTax = Math.max(0, Math.floor(salesTax - expensesTax));
 
         const totalTax = incomeTax + residentTax + consumptionTax;
-        const softwareCost = isBlueReturn ? 12000 : 0;
+        const softwareCost = (isBlueReturn && (sales > 0 || expenses > 0)) ? 12000 : 0;
         const netTakeHome = (sales + salary) - totalExpenses - socialInsuranceBurden - totalTax - softwareCost;
         return { businessIncome, salaryIncome, totalExpenses, deductions, taxableIncome, incomeTax, residentTax, consumptionTax, socialInsuranceBurden, softwareCost, isDependent, studentDeductionEligible, studentDeductionReason, socialInsuranceWarning, netTakeHome };
     }
@@ -270,6 +270,7 @@ function updateChart(inputs) {
 
 // Events
 form.addEventListener('input', update);
+form.addEventListener('change', update);
 
 helpTriggers.forEach(trigger => {
     trigger.addEventListener('click', () => {
