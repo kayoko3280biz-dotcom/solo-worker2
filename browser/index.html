@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>個人事業主への道 2026 - 収支シミュレーター</title>
+    <meta name="description" content="2026年度最新税制・インボイス制度に対応した個人事業主向け収支シミュレーションツール。長野県版社会保険判定機能付き。">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="background-glow"></div>
+    
+    <header>
+        <div class="container">
+            <h1>個人事業主への道 <span class="badge">2026 Edition</span></h1>
+            <p class="subtitle">長野県版・最新税制完全対応シミュレーター</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="grid-layout">
+            <!-- 入力フォーム -->
+            <div class="card glass-card input-section">
+                <div class="card-header">
+                    <h2><span class="icon">📊</span> 基本設定</h2>
+                </div>
+                <form id="calc-form">
+                    <div class="input-group">
+                        <label for="sales">事業売上 (年額) <span class="help-trigger" data-tip="1年間の総売上見込みを入力してください。">?</span></label>
+                        <input type="number" id="sales" value="3000000" step="10000">
+                    </div>
+                    
+                    <div class="input-group">
+                        <label for="salary">給与収入 (パート・他) <span class="help-trigger" data-tip="副業やパートとしての給与年収を入力してください。">?</span></label>
+                        <input type="number" id="salary" value="1000000" step="10000">
+                    </div>
+
+                    <div class="input-group">
+                        <label for="expenses">事業経費 <span class="help-trigger" data-tip="仕入、旅費、消耗品などの経費合計。学費は別項目で入力。">?</span></label>
+                        <input type="number" id="expenses" value="500000" step="10000">
+                    </div>
+
+                    <div class="input-group highlight">
+                        <label for="tuition">芸大等の学費 (研修費) <span class="help-trigger" data-tip="芸術大学等の学費を研修費として計上し、節税効果を測定します。">?</span></label>
+                        <input type="number" id="tuition" value="0" step="10000">
+                    </div>
+
+                    <div class="switch-grid">
+                        <div class="switch-item">
+                            <label>青色申告 (75万控除)</label>
+                            <label class="switch">
+                                <input type="checkbox" id="isBlueReturn" checked>
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="switch-item">
+                            <label>勤労学生控除</label>
+                            <label class="switch">
+                                <input type="checkbox" id="isStudent">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                        <div class="switch-item">
+                            <label>文美保 (定額2.5万)</label>
+                            <label class="switch">
+                                <input type="checkbox" id="isBungei">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="admin-setting">
+                        <h3>事務負担コスト換算</h3>
+                        <div class="inline-inputs">
+                            <div class="input-group">
+                                <label>自身の時給</label>
+                                <input type="number" id="hourlyRate" value="1500">
+                            </div>
+                            <div class="input-group">
+                                <label>月間事務時間</label>
+                                <input type="number" id="adminHours" value="10">
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 計算結果 -->
+            <div class="result-section">
+                <div class="card glass-card summary-card">
+                    <div class="result-label">年間最終手取り</div>
+                    <div class="result-value" id="netTakeHome">¥ 0</div>
+                    <div id="warning-box" class="warning-box hidden"></div>
+                </div>
+
+                <div class="card glass-card chart-card">
+                    <h3>シナリオ別比較</h3>
+                    <div class="chart-container">
+                        <canvas id="comparisonChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 詳細内訳 -->
+        <section class="details-section">
+            <div class="card glass-card">
+                <h3>内訳詳細</h3>
+                <div class="details-grid">
+                    <div class="detail-item">
+                        <span>所得税</span>
+                        <strong id="incomeTax">¥ 0</strong>
+                    </div>
+                    <div class="detail-item">
+                        <span>住民税</span>
+                        <strong id="residentTax">¥ 0</strong>
+                    </div>
+                    <div class="detail-item">
+                        <span>消費税 (3割特例)</span>
+                        <strong id="consumptionTax">¥ 0</strong>
+                    </div>
+                    <div class="detail-item">
+                        <span>社会保険料</span>
+                        <strong id="socialBurden">¥ 0</strong>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ツールチップ用モーダル -->
+    <div id="tooltip-overlay" class="overlay hidden">
+        <div class="tooltip-modal">
+            <h4 id="tooltip-title">解説</h4>
+            <p id="tooltip-content"></p>
+            <button class="btn-close">閉じる</button>
+        </div>
+    </div>
+
+    <footer>
+        <div class="container">
+            <p>&copy; 2026 Road to Sole Proprietor. Based on 2026 Nagano Tax Reform.</p>
+        </div>
+    </footer>
+
+    <script src="main.js"></script>
+</body>
+</html>
