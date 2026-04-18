@@ -19,7 +19,7 @@
     <header>
         <div class="container">
             <h1>働き方・損得ナビ <span class="badge">2026 Edition</span></h1>
-            <p class="subtitle">DX支援・業務委託・多様な働き方に対応する最新税制シミュレーター</p>
+            <p class="subtitle">多様な働き方に対応する最新税制シュミレーター</p>
         </div>
     </header>
 
@@ -33,22 +33,32 @@
                 <form id="calc-form">
                     <div class="input-group">
                         <label for="sales">事業売上 (年額) <span class="help-trigger" data-tip-key="事業売上">?</span></label>
-                        <input type="number" id="sales" value="3000000" step="10000">
+                        <input type="number" id="sales" step="10000" placeholder="0">
                     </div>
                     
                     <div class="input-group">
                         <label for="salary">給与収入 (パート・他) <span class="help-trigger" data-tip-key="130万円の壁">?</span></label>
-                        <input type="number" id="salary" value="1000000" step="10000">
+                        <input type="number" id="salary" step="10000" placeholder="0">
                     </div>
 
                     <div class="input-group">
                         <label for="expenses">事業経費 <span class="help-trigger" data-tip-key="70%控除とは">?</span></label>
-                        <input type="number" id="expenses" value="500000" step="10000">
+                        <input type="number" id="expenses" step="10000" placeholder="0">
                     </div>
 
                     <div class="input-group highlight">
                         <label for="tuition">芸大等の学費 (研修費) <span class="help-trigger" data-tip-key="学費の経費化">?</span></label>
-                        <input type="number" id="tuition" value="0" step="10000">
+                        <input type="number" id="tuition" step="10000" placeholder="0">
+                    </div>
+
+                    <div class="input-group">
+                        <label for="taxMethod">消費税の課税方式 <span class="help-trigger" data-tip-key="インボイスとは">?</span></label>
+                        <select id="taxMethod" class="select-input">
+                            <option value="menzei">免税事業者（納付なし）</option>
+                            <option value="2wari" selected>2割特例</option>
+                            <option value="kani">簡易課税（第5種: 控除50%）</option>
+                            <option value="honsoku">本則課税</option>
+                        </select>
                     </div>
 
                     <div class="switch-grid">
@@ -80,11 +90,11 @@
                         <div class="inline-inputs">
                             <div class="input-group">
                                 <label>自身の時給</label>
-                                <input type="number" id="hourlyRate" value="1500">
+                                <input type="number" id="hourlyRate" placeholder="0">
                             </div>
                             <div class="input-group">
                                 <label>月間事務時間</label>
-                                <input type="number" id="adminHours" value="10">
+                                <input type="number" id="adminHours" placeholder="0">
                             </div>
                         </div>
                     </div>
@@ -122,7 +132,7 @@
                         <strong id="residentTax">¥ 0</strong>
                     </div>
                     <div class="detail-item">
-                        <span>消費税 (3割特例) <span class="help-trigger" data-tip-key="インボイスとは">?</span></span>
+                        <span><span id="taxLabelText">消費税 (2割特例)</span> <span class="help-trigger" data-tip-key="インボイスとは">?</span></span>
                         <strong id="consumptionTax">¥ 0</strong>
                     </div>
                     <div class="detail-item">

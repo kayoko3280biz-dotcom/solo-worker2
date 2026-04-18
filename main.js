@@ -10,7 +10,7 @@ class TaxCalculator {
             SOCIAL_INSURANCE_WALL: 1300000,
             DEFAULT_SOCIAL_BURDEN: 400000,
             BUNGEI_MONTHLY_FEE: 25000,
-            INVOICE_3WARI_RATE: 0.3,
+            INVOICE_2WARI_RATE: 0.2,
             INVOICE_70_PERCENT_RATE: 0.7
         };
     }
@@ -35,7 +35,7 @@ class TaxCalculator {
     }
 
     calculate(inputs) {
-        const { sales = 0, expenses = 0, salary = 0, tuition = 0, isBlueReturn = true, isBungei = false, isStudent = false, hourlyRate = 1000, adminHours = 10 } = inputs;
+        const { sales = 0, expenses = 0, salary = 0, tuition = 0, isBlueReturn = true, isBungei = false, isStudent = false, taxMethod = '2wari', hourlyRate = 0, adminHours = 0 } = inputs;
         const totalExpenses = expenses + tuition;
         const businessIncome = Math.max(0, sales - totalExpenses);
         const salaryDeduction = this.calculateSalaryDeduction(salary);
@@ -55,12 +55,25 @@ class TaxCalculator {
         let socialInsuranceWarning = "";
         if (!isDependent) {
             socialInsuranceBurden = isBungei ? (this.CONSTANTS.BUNGEI_MONTHLY_FEE * 12 + 213840) : this.CONSTANTS.DEFAULT_SOCIAL_BURDEN;
-            socialInsuranceWarning = "扶養を外れます。壁を越えるには約40万円の負担増を上回る利益が必要です。";
+            const incomeOverWall = expectedAnnualIncome - this.CONSTANTS.SOCIAL_INSURANCE_WALL;
+            const diff = incomeOverWall - socialInsuranceBurden;
+            if (diff >= 0) {
+                socialInsuranceWarning = `扶養を外れます。壁を越えるには約40万円の負担増を上回る利益が必要です。\n\n✅ 現在、130万円の壁を ${incomeOverWall.toLocaleString()}円 超えています。社会保険料の負担（${socialInsuranceBurden.toLocaleString()}円）をカバーできている状態です！`;
+            } else {
+                socialInsuranceWarning = `扶養を外れます。壁を越えるには約40万円の負担増を上回る利益が必要です。\n\n⚠️ 現在、130万円の壁を ${incomeOverWall.toLocaleString()}円 超えていますが、社会保険料の負担（${socialInsuranceBurden.toLocaleString()}円）には届いていません。手取りが減る「働き損」のゾーンです（負担額を超えるにはあと ${Math.abs(diff).toLocaleString()}円 の収入が必要です）。`;
+            }
         }
         const taxableIncome = Math.max(0, netIncomeBeforeDeduction - deductions);
         const incomeTax = this.calculateIncomeTax(taxableIncome);
         const residentTax = Math.floor(taxableIncome * 0.10);
-        const consumptionTax = Math.floor(sales * 0.1 * this.CONSTANTS.INVOICE_3WARI_RATE);
+        
+        let consumptionTax = 0;
+        const salesTax = sales * 0.1;
+        const expensesTax = totalExpenses * 0.1;
+        if (taxMethod === '2wari') consumptionTax = Math.floor(salesTax * this.CONSTANTS.INVOICE_2WARI_RATE);
+        else if (taxMethod === 'kani') consumptionTax = Math.floor(salesTax * 0.5);
+        else if (taxMethod === 'honsoku') consumptionTax = Math.max(0, Math.floor(salesTax - expensesTax));
+
         const totalTax = incomeTax + residentTax + consumptionTax;
         const softwareCost = isBlueReturn ? 12000 : 0;
         const netTakeHome = (sales + salary) - totalExpenses - socialInsuranceBurden - totalTax - softwareCost;
@@ -76,7 +89,10 @@ class TaxCalculator {
         ];
         return scenarios.map(s => {
             const scenarioInputs = { ...inputs, isBlueReturn: s.isBlueReturn, isBungei: s.isBungei };
-            if (s.forceDependent) scenarioInputs.sales = Math.min(inputs.sales, 1290000 - inputs.salary);
+            if (s.forceDependent) {
+                scenarioInputs.sales = Math.min(inputs.sales, 1290000 - inputs.salary);
+                scenarioInputs.taxMethod = 'menzei'; // 扶養内は免税前提
+            }
             return { label: s.name, result: this.calculate(scenarioInputs) };
         });
     }
@@ -103,7 +119,21 @@ const closeBtn = document.querySelector('.btn-close');
 
 const TIPS = {
     '事業売上': '1年間の総売上見込みを入力してください。',
-    'インボイスとは': '消費税の新しい領収書ルール。登録すると取引先は助かるが、自分に納税義務が出る。',
+    'インボイスとは': `インボイス制度とは、消費税の正確な税額を伝えるための「新しい領収書（適格請求書）」のルールのことです。
+
+【登録のメリットとデメリット】
+登録してインボイスを発行できるようになると、取引先（発注元）が消費税の控除を受けられるため、取引の継続や新規契約がスムーズになります。しかし、自分自身に消費税の「納税義務」が発生してしまいます。未登録のままだと納税義務はありませんが、取引先が消費税分を負担することになるため、報酬の減額交渉などを受けるリスクがあります。
+
+【消費税の納め方（選択できる課税方式）】
+① 2割特例（※このシミュレーターでの計算方式）
+売上で預かった消費税の「2割」だけを納める、免税事業者からインボイス発行事業者になった人向けの特例です。計算が簡単で手取りが多くなります。
+【注意】インボイス制度の「3割特例」は、2027年（令和9年）1月1日以降に始まる課税期間から適用されます。現行の「2割特例」が2026年9月末で終了した後の経過措置として、2027年分と2028年分の確定申告（2年間限定）が対象です。個人事業主のみが対象で、事前の届出は不要。
+
+② 簡易課税制度
+業種ごとに決まった「みなし仕入率」を使って計算する方式です（例：サービス業なら50%を控除）。経費が少ないフリーランスにとって有利になることが多いです。
+
+③ 本則課税（原則）
+「売上で受け取った消費税」から「経費の支払いで払った消費税」を差し引いて、残りを納める基本の方式です。高額な機材を購入した年など、経費の消費税が多い場合はこれが有利になります。`,
     '70%控除とは': '2026年10月からの激変緩和措置。インボイス未登録者からの仕入れも70%分は経費として認めてもらえる。',
     '130万円の壁': '2026年4月からは「契約上の数字」が重要。ただし事業所得がある場合は合算判定に注意。',
     '文美保とは': '芸術・デザイン系の団体に入ると加入できる定額制の健康保険。稼ぐ人ほど一般の国保よりお得。',
@@ -132,8 +162,9 @@ function update() {
         isBlueReturn: document.getElementById('isBlueReturn').checked,
         isBungei: document.getElementById('isBungei').checked,
         isStudent: document.getElementById('isStudent').checked,
-        hourlyRate: Number(document.getElementById('hourlyRate').value),
-        adminHours: Number(document.getElementById('adminHours').value)
+        taxMethod: document.getElementById('taxMethod').value,
+        hourlyRate: Number(document.getElementById('hourlyRate').value) || 0,
+        adminHours: Number(document.getElementById('adminHours').value) || 0
     };
 
     const result = calculator.calculate(inputs);
@@ -143,7 +174,16 @@ function update() {
     incomeTaxEl.textContent = formatCurrency(result.incomeTax);
     residentTaxEl.textContent = formatCurrency(result.residentTax);
     consumptionTaxEl.textContent = formatCurrency(result.consumptionTax);
-    socialBurdenEl.textContent = formatCurrency(result.socialBurden);
+    socialBurdenEl.textContent = formatCurrency(result.socialInsuranceBurden);
+
+    const taxLabels = {
+        'menzei': '消費税 (免税)',
+        '2wari': '消費税 (2割特例)',
+        'kani': '消費税 (簡易課税)',
+        'honsoku': '消費税 (本則課税)'
+    };
+    const taxLabelTextEl = document.getElementById('taxLabelText');
+    if (taxLabelTextEl) taxLabelTextEl.textContent = taxLabels[inputs.taxMethod];
 
     // 警告表示
     if (result.socialInsuranceWarning) {
@@ -191,16 +231,16 @@ function updateChart(inputs) {
                     label: '年間手取り額 (円)',
                     data: data,
                     backgroundColor: [
-                        'rgba(148, 163, 184, 0.5)',
-                        'rgba(244, 63, 94, 0.5)',
-                        'rgba(251, 191, 36, 0.5)',
-                        'rgba(16, 185, 129, 0.8)'
+                        'rgba(107, 114, 128, 0.3)',  /* Gray for dependent */
+                        'rgba(209, 213, 219, 0.6)',  /* Lighter gray for white return */
+                        'rgba(251, 207, 232, 0.8)',  /* Pale pink for blue return */
+                        'rgba(244, 114, 182, 0.8)'   /* Darker pink for bungei */
                     ],
                     borderColor: [
-                        '#94a3b8',
-                        '#f43f5e',
-                        '#fbbf24',
-                        '#10b981'
+                        '#6b7280',
+                        '#9ca3af',
+                        '#f9a8d4',
+                        '#f472b6'
                     ],
                     borderWidth: 2,
                     borderRadius: 8
@@ -212,11 +252,11 @@ function updateChart(inputs) {
                 scales: {
                     y: {
                         beginAtZero: true,
-                        ticks: { color: '#94a3b8' },
-                        grid: { color: 'rgba(255, 255, 255, 0.05)' }
+                        ticks: { color: '#6b7280' },
+                        grid: { color: 'rgba(0, 0, 0, 0.05)' }
                     },
                     x: {
-                        ticks: { color: '#94a3b8' },
+                        ticks: { color: '#6b7280' },
                         grid: { display: false }
                     }
                 },

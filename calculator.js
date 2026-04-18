@@ -14,7 +14,7 @@ export class TaxCalculator {
             SOCIAL_INSURANCE_WALL: 1300000,    // 130万円の壁
             DEFAULT_SOCIAL_BURDEN: 400000,     // 国民年金+国保の標準額
             BUNGEI_MONTHLY_FEE: 25000,         // 文美保月額
-            INVOICE_3WARI_RATE: 0.3,           // 3割特例
+            INVOICE_2WARI_RATE: 0.2,           // 2割特例
             INVOICE_70_PERCENT_RATE: 0.7       // 70%控除経過措置
         };
     }
@@ -67,8 +67,9 @@ export class TaxCalculator {
             isBlueReturn = true,   // 青色申告か
             isBungei = false,      // 文美保か
             isStudent = false,     // 勤労学生か
-            hourlyRate = 1000,     // 時給設定
-            adminHours = 10        // 月間事務時間
+            taxMethod = '2wari',   // 課税方式
+            hourlyRate = 0,        // 時給設定
+            adminHours = 0         // 月間事務時間
         } = inputs;
 
         // 1. 事業所得の計算
@@ -110,7 +111,15 @@ export class TaxCalculator {
         let socialInsuranceWarning = "";
         if (!isDependent) {
             socialInsuranceBurden = isBungei ? (this.CONSTANTS.BUNGEI_MONTHLY_FEE * 12 + 213840) : this.CONSTANTS.DEFAULT_SOCIAL_BURDEN;
-            socialInsuranceWarning = "扶養を外れます。壁を越えるには約40万円の負担増を上回る利益が必要です。";
+            
+            const incomeOverWall = expectedAnnualIncome - this.CONSTANTS.SOCIAL_INSURANCE_WALL;
+            const diff = incomeOverWall - socialInsuranceBurden;
+            
+            if (diff >= 0) {
+                socialInsuranceWarning = `扶養を外れます。壁を越えるには約40万円の負担増を上回る利益が必要です。\n\n✅ 現在、130万円の壁を ${incomeOverWall.toLocaleString()}円 超えています。社会保険料の負担（${socialInsuranceBurden.toLocaleString()}円）をカバーできている状態です！`;
+            } else {
+                socialInsuranceWarning = `扶養を外れます。壁を越えるには約40万円の負担増を上回る利益が必要です。\n\n⚠️ 現在、130万円の壁を ${incomeOverWall.toLocaleString()}円 超えていますが、社会保険料の負担（${socialInsuranceBurden.toLocaleString()}円）には届いていません。手取りが減る「働き損」のゾーンです（負担額を超えるにはあと ${Math.abs(diff).toLocaleString()}円 の収入が必要です）。`;
+            }
         }
 
         // 6. 税金計算
@@ -118,9 +127,18 @@ export class TaxCalculator {
         const incomeTax = this.calculateIncomeTax(taxableIncome);
         const residentTax = Math.floor(taxableIncome * 0.10); // 住民税一律10%
 
-        // 7. 消費税 (インボイス・3割特例)
-        // 売上の10%を税額とし、その30%を納税額とする (3割特例)
-        const consumptionTax = Math.floor(sales * 0.1 * this.CONSTANTS.INVOICE_3WARI_RATE);
+        // 7. 消費税 (選択された課税方式)
+        let consumptionTax = 0;
+        const salesTax = sales * 0.1;
+        const expensesTax = totalExpenses * 0.1; // 簡易的に経費全額を課税仕入と仮定
+
+        if (taxMethod === '2wari') {
+            consumptionTax = Math.floor(salesTax * this.CONSTANTS.INVOICE_2WARI_RATE);
+        } else if (taxMethod === 'kani') {
+            consumptionTax = Math.floor(salesTax * 0.5); // みなし仕入率50% (サービス業想定)
+        } else if (taxMethod === 'honsoku') {
+            consumptionTax = Math.max(0, Math.floor(salesTax - expensesTax));
+        }
 
         // 8. 手取り額の計算
         const totalTax = incomeTax + residentTax + consumptionTax;
